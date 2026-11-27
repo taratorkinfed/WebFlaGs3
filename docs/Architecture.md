@@ -318,3 +318,12 @@ the validator unless geNomad is among the chosen scanners. The warning under
 the switch is the reason for opt-in: a job here hands geNomad the scan range
 around the query, not the contig, so the call describes that stretch, and
 FlaGs3 prints the same warning in the job log.
+
+## The link to the old webFlaGs
+
+`webflags.se` is to be redirected to this service, so a visitor who expects
+the FlaGs2-based webFlaGs lands here. The submission page therefore says so
+directly under its heading, above the example output, with the address
+written out (`lab_url` + `/webflags`), and the navigation bar item reads
+"Old webFlaGs (FlaGs2)". The sentence about the previous version lower in the
+introduction was removed in favour of this one.

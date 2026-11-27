@@ -176,3 +176,11 @@ def test_a_failed_optional_step_is_a_notice_not_a_failed_job(client, flask_app):
 	clean = client.post("/", data=FORM).headers["Location"].rsplit("/", 1)[1]
 	_work(flask_app)
 	assert "alert-warning" not in client.get("/results/" + clean).data.decode()
+
+
+def test_the_submission_page_points_to_the_old_webflags(client):
+	page = client.get("/").data.decode()
+	assert "The old version, running FlaGs2, is at" in page
+	assert page.count('href="https://server.atkinson-lab.com/webflags"') == 2
+	assert ">server.atkinson-lab.com/webflags</a>" in page and ">Old webFlaGs (FlaGs2)</a>" in page
+	assert page.index("running FlaGs2") < page.index("Example output")
