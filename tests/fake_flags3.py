@@ -69,6 +69,13 @@ def main() -> int:
 		print(">> " + stage, flush=True)
 		print("progress 1/3\rprogress 2/3\rprogress 3/3", flush=True)
 		time.sleep(0.05)
+	if any("NAP" in l for l in lines):
+		(out / "blast").mkdir(parents=True, exist_ok=True)
+		if any("NAPWAIT" in l for l in lines):
+			(out / "blast" / "status.tsv").write_text("status\twaiting\nwaiting_since\t{:.0f}\n".format(time.time()))
+		print("slots: {}".format(os.environ.get("FLAGS3_SLOTS", "")), flush=True)
+		time.sleep(1.5)
+		(out / "blast" / "status.tsv").write_text("status\tok\nwaited\t1.50\n")
 	if any("FAIL" in l for l in lines):
 		print("Error: cannot resolve FAIL", flush=True)
 		return 1

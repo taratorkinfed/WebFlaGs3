@@ -2,6 +2,10 @@ import os
 from pathlib import Path
 
 import dotenv
+from rq.utils import parse_timeout
+
+WAITING_ALLOWANCE = 24 * 3600
+SLOTS_OFF = "off"
 
 DEFAULTS = {
 	"flags3_bin": "/var/www/flags3/venv/bin/flags3",
@@ -12,7 +16,8 @@ DEFAULTS = {
 	"queue": "flags3",
 	"results_ttl_hours": "120",
 	"job_timeout": "3h",
-	"cpu_per_job": "4",
+	"cpu_per_job": "8",
+	"slots_dir": "",
 	"max_lines": "200",
 	"blast_db": "",
 	"blast_db_label": "RefSeq proteins without eukaryotes",
@@ -43,7 +48,11 @@ class Settings:
 		self.queue = merged["queue"]
 		self.results_ttl_hours = int(merged["results_ttl_hours"])
 		self.job_timeout = merged["job_timeout"]
+		self.run_limit = parse_timeout(self.job_timeout)
+		self.hard_timeout = self.run_limit + WAITING_ALLOWANCE
 		self.cpu_per_job = int(merged["cpu_per_job"])
+		named = merged["slots_dir"].strip()
+		self.slots_dir = "" if named.lower() == SLOTS_OFF else (named or str(self.flags3_home / "slots"))
 		self.max_lines = int(merged["max_lines"])
 		self.blast_db = merged["blast_db"].strip()
 		self.blast_db_label = merged["blast_db_label"]

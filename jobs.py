@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +34,8 @@ class FigureView:
 STAGE_STATUS = "status.tsv"
 STAGE_OK = "ok"
 STAGE_FAILED = "failed"
+STAGE_WAITING = "waiting"
+WATCH_SECONDS = 5.0
 LAST_STAGE = "figures"
 LOG_LIMIT = 200_000
 SAVE_INTERVAL = 0.5
@@ -111,12 +114,30 @@ class JobDir:
 		path = self.report_dir / "run_summary.txt"
 		return path.read_text(errors="replace") if path.is_file() else ""
 
-	def stage_statuses(self) -> dict[str, tuple[str, str]]:
+	def stage_values(self) -> dict[str, dict[str, str]]:
 		found = {}
 		for path in sorted(self.run_dir.glob("*/" + STAGE_STATUS)):
-			values = dict(line.split("\t", 1) for line in path.read_text(errors="replace").splitlines() if "\t" in line)
-			found[path.parent.name] = (values.get("status", ""), values.get("error", ""))
+			try:
+				text = path.read_text(errors="replace")
+			except OSError:
+				continue
+			found[path.parent.name] = dict(line.split("\t", 1) for line in text.splitlines() if "\t" in line)
 		return found
+
+	def stage_statuses(self) -> dict[str, tuple[str, str]]:
+		return {name: (values.get("status", ""), values.get("error", "")) for name, values in self.stage_values().items()}
+
+	def waited(self, now: Optional[float] = None) -> float:
+		now = time.time() if now is None else now
+		total = 0.0
+		for values in self.stage_values().values():
+			try:
+				total += float(values.get("waited", 0) or 0)
+				if values.get("status") == STAGE_WAITING and values.get("waiting_since"):
+					total += max(0.0, now - float(values["waiting_since"]))
+			except ValueError:
+				continue
+		return total
 
 	@property
 	def completed(self) -> bool:
@@ -207,19 +228,51 @@ class Runner:
 	def _execute(self, command: Command, sink: LogSink) -> int:
 		process = subprocess.Popen(command.argv(), cwd=str(self.job_dir.path), env=command.environment(os.environ),
 			stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+		watch = RunClock(process, self.job_dir, self.settings.run_limit, WATCH_SECONDS)
+		watch.start()
 		try:
 			for raw in process.stdout:
 				sink.add(raw.decode("utf-8", errors="replace"))
-			return process.wait()
+			code = process.wait()
 		except BaseException:
 			process.kill()
 			process.wait()
 			raise
+		finally:
+			watch.stop()
+		if watch.expired:
+			raise RuntimeError("the job ran longer than {}, not counting the time it waited for a free slot".format(self.settings.job_timeout))
+		return code
 
 	def _archive(self, run_name: str) -> Path:
 		target = self.job_dir.archive(run_name)
 		shutil.make_archive(str(target.with_suffix("")), "zip", root_dir=str(self.job_dir.path), base_dir="run")
 		return target
+
+
+class RunClock(threading.Thread):
+	def __init__(self, process, job_dir: JobDir, limit: float, interval: float):
+		super().__init__(daemon=True)
+		self.process = process
+		self.job_dir = job_dir
+		self.limit = limit
+		self.interval = interval
+		self.started = time.time()
+		self.halt = threading.Event()
+		self.expired = False
+
+	def used(self) -> float:
+		return time.time() - self.started - self.job_dir.waited()
+
+	def run(self) -> None:
+		while not self.halt.wait(self.interval):
+			if self.limit > 0 and self.used() > self.limit:
+				self.expired = True
+				self.process.kill()
+				return
+
+	def stop(self) -> None:
+		self.halt.set()
 
 
 class Sweeper:

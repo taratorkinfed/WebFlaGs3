@@ -327,3 +327,36 @@ directly under its heading, above the example output, with the address
 written out (`lab_url` + `/webflags`), and the navigation bar item reads
 "Old webFlaGs (FlaGs2)". The sentence about the previous version lower in the
 introduction was removed in favour of this one.
+
+## Jobs start at once; stages take turns
+
+Until FlaGs3 3.12.0 the queue was what kept jobs from fighting over the
+server: two workers, four cores each, and every further job waited as
+"queued" even if all it needed was a download. FlaGs3 now does this itself,
+per stage (`FLAGS3_SLOTS`, see its Architecture notes): one heavy slot with 6
+cores for BlastP and the scanners, two light slots with one core each, three
+network slots, and remote predictions outside all of them. The web app only
+has to switch it on and get out of the way.
+
+- `Command.environment` sets `FLAGS3_SLOTS` to `slots_dir`, by default
+  `<flags3_home>/slots`; `slots_dir=off` leaves it unset, and a job then
+  uses `cpu_per_job` cores on its own, as before.
+- `cpu_per_job` is 8. With slots a stage uses the cores of its slot when that
+  is fewer, so this is only the ceiling.
+- The number of worker units is no longer a throughput setting but a ceiling
+  on jobs in flight, most of which are waiting for a slot or for the network
+  at any moment. Twelve are enabled on the lab server; "queued" is seen only
+  beyond that.
+- All worker units are in `flags3.slice`, which has `CPUQuota=800%`. The
+  kernel then holds the jobs to 8 of the server's 16 cores whatever the slot
+  arithmetic or a tool that ignores its thread count does. A quota on the
+  unit template would give every worker its own 8 cores; the slice is what
+  makes it one budget.
+
+`job_timeout` now means run time. A job that waits an hour for the heavy
+slot has not run for an hour, so `RunClock`, a thread beside the FlaGs3
+process, subtracts the waiting FlaGs3 records in each stage's `status.tsv`
+(`waited`, and `waiting_since` for a wait in progress, summed by
+`JobDir.waited`) and kills the process when the rest exceeds the limit. RQ's
+own `job_timeout` is that limit plus a day (`hard_timeout`), a backstop for
+a job that waits or hangs without end.

@@ -238,4 +238,6 @@ class Command:
 			env["NCBI_API_KEY"] = self.settings.ncbi_api_key
 		if self.submission.blast:
 			env["BLASTDB"] = os.path.dirname(self.settings.blast_db)
+		if self.settings.slots_dir:
+			env["FLAGS3_SLOTS"] = self.settings.slots_dir
 		return env

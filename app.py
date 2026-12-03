@@ -111,7 +111,7 @@ def index():
 		return _page("index.html", submission=submission), 429
 	job_id = uuid.uuid4().hex
 	JobDir(settings.jobs_dir, job_id).create(submission)
-	queue.enqueue(run_job, job_id, job_id=job_id, job_timeout=settings.job_timeout,
+	queue.enqueue(run_job, job_id, job_id=job_id, job_timeout=settings.hard_timeout,
 		result_ttl=settings.results_ttl, failure_ttl=settings.results_ttl,
 		meta={"log": "", "run_name": submission.run_name})
 	if submission.blast:
