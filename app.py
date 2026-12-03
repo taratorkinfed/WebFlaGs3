@@ -22,7 +22,8 @@ app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 redis_connection = redis.from_url(settings.redis_url)
 queue = rq.Queue(name=settings.queue, connection=redis_connection)
 capabilities = Capabilities.probe(settings)
-validator = Validator(settings.max_lines, capabilities, settings.blast_max_queries)
+databases = capabilities.databases(settings)
+validator = Validator(settings.max_lines, capabilities, settings.blast_max_queries, [database.key for database in databases])
 mail_enabled = Mailer(settings).enabled
 blast_limit = BlastLimit(redis_connection, settings.queue, settings.blast_limit)
 
@@ -64,7 +65,7 @@ class JobStatus:
 
 
 def _page(template: str, **context):
-	return flask.render_template(template, settings=settings, capabilities=capabilities, scanners=SCANNERS,
+	return flask.render_template(template, settings=settings, capabilities=capabilities, databases=databases, scanners=SCANNERS,
 		mail_enabled=mail_enabled, examples=EXAMPLES, examples_intro=INTRO, **context)
 
 

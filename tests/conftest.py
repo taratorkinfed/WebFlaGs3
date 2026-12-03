@@ -53,6 +53,7 @@ def workspace(tmp_path_factory):
 	home.mkdir()
 	(base / "blastdb").mkdir()
 	(base / "blastdb" / "refseq_protein.pal").write_text("TITLE test\n")
+	(base / "blastdb" / "refseq_select_prot.pal").write_text("TITLE test\n")
 	env = base / ".env"
 	env.write_text("\n".join([
 		"flags3_bin=" + str(ROOT / "tests" / "fake_flags3.py"),
@@ -66,6 +67,7 @@ def workspace(tmp_path_factory):
 		"blast_limit=3",
 		"max_lines=5",
 		"blast_db=" + str(base / "blastdb" / "refseq_protein"),
+		"blast_db_small=" + str(base / "blastdb" / "refseq_select_prot"),
 		"site_url=https://flags.example.org/",
 		"smtp_user=robot@example.org",
 		"mail_from=lab@example.org",

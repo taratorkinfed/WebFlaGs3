@@ -49,7 +49,7 @@ Eight Python files, five templates, no database beyond Redis.
   disabled on a server whose FlaGs3 is older rather than failing the job on
   an unknown option. A feature may need both: BlastP needs FlaGs3 3.7.0,
   the `core` component for `blastp`, and the database, which the probe
-  enters as the pseudo-component `blastdb` when `blast_db` in `.env` names
+  enters as the pseudo-component `blastdb` when `blast_db` or `blast_db_small` in `.env` names
   a path with a `.pal` or `.pin` file beside it.
 - `blastinput.py` — `BlastQueries`, the parser of the "Starting proteins"
   box (see BlastP below).
@@ -118,7 +118,7 @@ The form can start a job from proteins instead of a finished list: FlaGs3
 searches a local database for their homologues and the hits become
 queries. The web app adds nothing to FlaGs3's own mechanism. Each starting
 protein is written to the job's `input.txt` as a line marked `BLAST`
-(`Submission.input_text`), and the command gets `-bm local -bd <blast_db>
+(`Submission.input_text`), and the command gets `-bm local -bd <database>
 -bh <n> -bx <blast_exclude>`.
 
 The service is shaped so that it is of no use as a BLAST server, because a
@@ -131,8 +131,8 @@ fast RefSeq search without a login would otherwise attract exactly that:
 - nothing of the search is returned but what FlaGs3 keeps for itself,
   `blast/hits.tsv` (accession, E-value, bit score, description of the hits
   that became queries) — no alignments, no other output format, and no
-  option on the form that reaches `blastp`: E-value and database are the
-  server's;
+  option on the form that reaches `blastp` beyond a choice between the
+  server's own databases: the E-value is the server's;
 - the number of BlastP jobs one address or one email may have in the queue
   at a time (Limits below).
 
@@ -146,12 +146,29 @@ What is written to `input.txt` is therefore an accession or one line of
 residues, never the user's text. With starting proteins the accession list
 may be empty.
 
+The server may keep two databases, and the user chooses between them
+(`blast_database` on the form). `blast_db` is the whole of NCBI's
+`refseq_protein`; `blast_db_small` is `refseq_select_prot`, the proteins of
+reference and representative genomes, several times smaller (a 40 GB
+download against 253 GB in late 2026). A search of the whole database
+reads all of it from disk and is bound by the disk, so the time follows
+the size. The small database is therefore listed first and is what an untouched form submits; the whole
+one is for a user who wants every strain. `Settings.blast_databases` holds
+those of the two that `.env` names, as `BlastDatabase` (key `select` or
+`full`, path, label), `Capabilities.probe` marks the ones whose files are
+there (`blastdb:<key>`, and `blastdb` when there is any), and the form and
+the validator see only those. A server with one database shows a select
+with one entry. The submission stores the key, never a path; a stored
+submission without a key (a job from before the choice existed) gets the
+first database.
+
 `blast_exclude` (2759, eukaryotes) is the reason for the FlaGs3 3.7.0
-requirement: the database is NCBI's whole `refseq_protein`, and the
+requirement: both databases are NCBI's, with eukaryotes in them, and the
 exclusion is applied at search time by `-bx`. `Command.environment` sets
 `BLASTDB` to the database's directory so that `blastp` finds
-`taxonomy4blast.sqlite3` there whatever its search path. The database path
-and its directory are replaced by `<blastdb>` in the live log and scrubbed
+`taxonomy4blast.sqlite3` there whatever its search path; the two databases
+are expected in one directory with one copy of that file. The database paths
+and their directories are replaced by `<blastdb>` in the live log and scrubbed
 from the run's files like the other server paths. An accession's sequence
 is fetched from NCBI by FlaGs3, so an accession start still depends on
 NCBI answering; a pasted sequence does not, until the hits are resolved to

@@ -45,6 +45,7 @@ VERDICT_SCANNER = "genomad"
 class Submission:
 	lines: list[str] = field(default_factory=list)
 	blast: list[str] = field(default_factory=list)
+	blast_database: str = ""
 	gene: int = 4
 	method: str = JACKHMMER
 	iterations: int = 3
@@ -90,10 +91,11 @@ class Submission:
 
 
 class Validator:
-	def __init__(self, max_lines: int, capabilities, max_blast: int = 5):
+	def __init__(self, max_lines: int, capabilities, max_blast: int = 5, databases=()):
 		self.max_lines = max_lines
 		self.capabilities = capabilities
 		self.max_blast = max_blast
+		self.databases = tuple(databases)
 
 	def parse(self, form, upload_text: str = "") -> Submission:
 		s = Submission()
@@ -103,6 +105,9 @@ class Validator:
 			s.blast = found.queries
 			if found.error:
 				s.errors["blast"] = found.error
+			s.blast_database = form.get("blast_database", "") or "".join(self.databases[:1])
+			if self.databases and s.blast_database not in self.databases:
+				s.errors["blast_database"] = "Unknown database."
 		s.raw = upload_text if upload_text.strip() else form.get("accessions", "")
 		s.lines, line_error = self._lines(s.raw, optional=bool(s.blast) and "blast" not in s.errors)
 		if line_error:
@@ -221,7 +226,7 @@ class Command:
 		if sub.verdicts and VERDICT_SCANNER in sub.scanners:
 			argv.append("-cv")
 		if sub.blast:
-			argv += ["-bm", "local", "-bd", s.blast_db, "-bh", str(max(MIN_BLAST_HITS, s.blast_total_hits // len(sub.blast)))]
+			argv += ["-bm", "local", "-bd", self._database_path(), "-bh", str(max(MIN_BLAST_HITS, s.blast_total_hits // len(sub.blast)))]
 			if s.blast_exclude:
 				argv += ["-bx", s.blast_exclude]
 		if sub.clusters_legend:
@@ -230,6 +235,10 @@ class Command:
 			argv.append("-pdf")
 		return argv
 
+	def _database_path(self) -> str:
+		database = self.settings.blast_database(self.submission.blast_database)
+		return database.path if database else ""
+
 	def environment(self, base: dict) -> dict:
 		env = dict(base)
 		env["FLAGS3_HOME"] = str(self.settings.flags3_home)
@@ -237,7 +246,7 @@ class Command:
 		if self.settings.ncbi_api_key:
 			env["NCBI_API_KEY"] = self.settings.ncbi_api_key
 		if self.submission.blast:
-			env["BLASTDB"] = os.path.dirname(self.settings.blast_db)
+			env["BLASTDB"] = os.path.dirname(self._database_path())
 		if self.settings.slots_dir:
 			env["FLAGS3_SLOTS"] = self.settings.slots_dir
 		return env

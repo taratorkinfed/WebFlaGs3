@@ -2,6 +2,8 @@ import os
 import re
 import subprocess
 
+from config import DATABASE_KEYS
+
 FEATURES = {
 	"tree": ("core",),
 	"mmseqs": ("mmseqs",),
@@ -28,6 +30,10 @@ VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 UNKNOWN = (0, 0, 0)
 
 
+def _mark(key: str) -> str:
+	return "{}:{}".format(BLAST_DATABASE, key)
+
+
 class Capabilities:
 	def __init__(self, installed, version: tuple = UNKNOWN):
 		self.installed = set(installed)
@@ -40,6 +46,9 @@ class Capabilities:
 			return False
 		return all(name in self.installed for name in FEATURES.get(feature, ()))
 
+	def databases(self, settings) -> list:
+		return [database for database in settings.blast_databases if _mark(database.key) in self.installed]
+
 	@property
 	def features(self) -> list[str]:
 		return [feature for feature in dict.fromkeys(list(FEATURES) + list(SINCE)) if self.has(feature)]
@@ -50,7 +59,7 @@ class Capabilities:
 
 	@classmethod
 	def everything(cls) -> "Capabilities":
-		return cls(COMPONENTS, max(SINCE.values()))
+		return cls(COMPONENTS | {_mark(key) for key in DATABASE_KEYS}, max(SINCE.values()))
 
 	@classmethod
 	def parse(cls, listing: str, version_line: str = "") -> "Capabilities":
@@ -67,8 +76,9 @@ class Capabilities:
 		env = dict(os.environ)
 		env["FLAGS3_HOME"] = str(settings.flags3_home)
 		found = cls.parse(cls._output(settings, env, "install"), cls._output(settings, env, "--version"))
-		if settings.blast_db and any(os.path.isfile(settings.blast_db + suffix) for suffix in DATABASE_FILES):
-			found.installed.add(BLAST_DATABASE)
+		for database in settings.blast_databases:
+			if any(os.path.isfile(database.path + suffix) for suffix in DATABASE_FILES):
+				found.installed.update((BLAST_DATABASE, _mark(database.key)))
 		return found
 
 	@staticmethod

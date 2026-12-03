@@ -4,7 +4,7 @@ import redis
 from blastinput import BlastQueries
 from capabilities import Capabilities
 from config import Settings
-from submission import Command, Validator
+from submission import Command, Submission, Validator
 from tests.conftest import REDIS_URL
 
 SEQ = "MDQGKNVLEWDEYFMGVAALSALRSKDPHTQVGACIVSKDRRILSIGYNGTPRGIDDSVF"
@@ -140,3 +140,55 @@ def test_limit_counts_only_live_jobs_and_can_be_switched_off(flask_app):
 		off.record("192.0.2.8", "x@y.z", "{:032d}".format(n))
 	assert off.refusal("192.0.2.8", "x@y.z") is None
 	assert BlastLimit(connection, "unit", 3).refusal("", "nobody@y.z") is None
+
+
+def test_two_databases_the_small_one_first(tmp_path):
+	for name in ("refseq_protein.pal", "refseq_select_prot.pin"):
+		(tmp_path / name).write_text("x")
+	fake = str(__import__("pathlib").Path(__file__).with_name("fake_flags3.py"))
+	values = {"flags3_bin": fake, "flags3_home": str(tmp_path), "blast_db": str(tmp_path / "refseq_protein")}
+	one = Settings(values)
+	assert [d.key for d in one.blast_databases] == ["full"] and one.blast_database("select").key == "full"
+	assert [d.key for d in Capabilities.probe(one).databases(one)] == ["full"]
+	two = Settings({**values, "blast_db_small": str(tmp_path / "refseq_select_prot")})
+	assert [d.key for d in two.blast_databases] == ["select", "full"]
+	assert two.blast_databases[0].label == "RefSeq Select proteins without eukaryotes"
+	assert two.blast_paths == [str(tmp_path / "refseq_select_prot"), str(tmp_path / "refseq_protein"), str(tmp_path)]
+	found = Capabilities.probe(two)
+	assert found.has("blast") and [d.key for d in found.databases(two)] == ["select", "full"]
+	missing = Settings({**values, "blast_db_small": str(tmp_path / "gone")})
+	assert [d.key for d in Capabilities.probe(missing).databases(missing)] == ["full"]
+	only_small = Settings({"flags3_bin": fake, "flags3_home": str(tmp_path), "blast_db_small": str(tmp_path / "refseq_select_prot")})
+	assert Capabilities.probe(only_small).has("blast") and only_small.blast_database().key == "select"
+	assert Settings({"flags3_home": str(tmp_path)}).blast_database() is None
+	validator = Validator(200, ALL, 5, ["select", "full"])
+	for posted, key, path in (({}, "select", "refseq_select_prot"), ({"blast_database": "full"}, "full", "refseq_protein"),
+			({"blast_database": "select"}, "select", "refseq_select_prot")):
+		s = validator.parse({**FORM, "blast": "WP_005328829.1", **posted})
+		command = Command(two, s, "a", "b")
+		argv = command.argv()
+		assert s.accepted and s.blast_database == key and argv[argv.index("-bd") + 1] == str(tmp_path / path)
+		assert command.environment({})["BLASTDB"] == str(tmp_path) and argv[argv.index("-bx") + 1] == "2759"
+	assert "blast_database" in validator.parse({**FORM, "blast": "WP_005328829.1", "blast_database": "nt"}).errors
+	stored = Submission.from_dict({"blast": ["WP_005328829.1"]})
+	assert Command(two, stored, "a", "b").argv()[Command(two, stored, "a", "b").argv().index("-bd") + 1] == str(tmp_path / "refseq_select_prot")
+	assert Command(one, validator.parse({**FORM, "blast": "WP_005328829.1"}), "a", "b").argv().count(str(tmp_path / "refseq_protein")) == 1
+
+
+def test_database_choice_on_the_form(client, flask_app, workspace):
+	from jobs import JobDir
+	page = client.get("/").data.decode()
+	small, full = page.index('value="select"'), page.index('value="full"')
+	assert 0 < small < full and "RefSeq Select proteins without eukaryotes" in page and 'value="select" selected' not in page
+	for posted, key in (({}, "select"), ({"blast_database": "full"}, "full")):
+		sent = client.post("/", data={**FORM, "blast": "WP_005328829.1", "email": key + "@example.org", **posted},
+			environ_overrides={"REMOTE_ADDR": "10.9.0." + str(len(key))})
+		assert sent.status_code == 302
+		job_id = sent.headers["Location"].rsplit("/", 1)[1]
+		assert JobDir(workspace / "jobs", job_id).submission().blast_database == key
+		_work(flask_app)
+		log = client.get("/status/" + job_id).get_json()["log"]
+		assert "-bd <blastdb> " in log and "refseq_" not in log and str(workspace) not in log
+	kept = client.post("/", data={**FORM, "blast": "MDQ1", "blast_database": "full"})
+	assert kept.status_code == 400 and 'value="full" selected' in kept.data.decode()
+	assert client.post("/", data={**FORM, "blast": "WP_005328829.1", "blast_database": "nt"}).status_code == 400

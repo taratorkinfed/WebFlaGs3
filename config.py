@@ -1,4 +1,5 @@
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import dotenv
@@ -6,6 +7,9 @@ from rq.utils import parse_timeout
 
 WAITING_ALLOWANCE = 24 * 3600
 SLOTS_OFF = "off"
+SELECT = "select"
+FULL = "full"
+DATABASE_KEYS = (SELECT, FULL)
 
 DEFAULTS = {
 	"flags3_bin": "/var/www/flags3/venv/bin/flags3",
@@ -21,6 +25,8 @@ DEFAULTS = {
 	"max_lines": "200",
 	"blast_db": "",
 	"blast_db_label": "RefSeq proteins without eukaryotes",
+	"blast_db_small": "",
+	"blast_db_small_label": "RefSeq Select proteins without eukaryotes",
 	"blast_exclude": "2759",
 	"blast_total_hits": "50",
 	"blast_max_queries": "5",
@@ -35,6 +41,17 @@ DEFAULTS = {
 	"mail_from": "",
 	"email_pass": "",
 }
+
+
+@dataclass(frozen=True)
+class BlastDatabase:
+	key: str
+	path: str
+	label: str
+
+	@property
+	def directory(self) -> str:
+		return os.path.dirname(self.path)
 
 
 class Settings:
@@ -56,6 +73,11 @@ class Settings:
 		self.max_lines = int(merged["max_lines"])
 		self.blast_db = merged["blast_db"].strip()
 		self.blast_db_label = merged["blast_db_label"]
+		self.blast_db_small = merged["blast_db_small"].strip()
+		self.blast_db_small_label = merged["blast_db_small_label"]
+		offered = (BlastDatabase(SELECT, self.blast_db_small, self.blast_db_small_label),
+			BlastDatabase(FULL, self.blast_db, self.blast_db_label))
+		self.blast_databases = [database for database in offered if database.path]
 		self.blast_exclude = "".join(merged["blast_exclude"].split())
 		self.blast_total_hits = int(merged["blast_total_hits"])
 		self.blast_max_queries = int(merged["blast_max_queries"])
@@ -80,6 +102,15 @@ class Settings:
 		if hours % 24 == 0 and hours >= 48:
 			return "{} days".format(hours // 24)
 		return "{} hour{}".format(hours, "" if hours == 1 else "s")
+
+	def blast_database(self, key: str = ""):
+		chosen = [database for database in self.blast_databases if database.key == key]
+		return (chosen or self.blast_databases or [None])[0]
+
+	@property
+	def blast_paths(self) -> list[str]:
+		paths = [database.path for database in self.blast_databases]
+		return paths + list(dict.fromkeys(database.directory for database in self.blast_databases))
 
 	@property
 	def genomes_dir(self) -> Path:

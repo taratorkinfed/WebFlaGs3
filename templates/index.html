@@ -71,7 +71,7 @@
 				<div class="col-md-12">
 					<h5>Start from BlastP</h5>
 					<p>Optional. Give up to {{ settings.blast_max_queries }} starting proteins and FlaGs3 finds their homologues itself: it searches
-						{{ settings.blast_db_label }} with BlastP and uses the best hits as queries, {{ settings.blast_total_hits }} in all,
+						the database chosen below with BlastP and uses the best hits as queries, {{ settings.blast_total_hits }} in all,
 						shared equally between the starting proteins. The hits join the accession list above, which may then be left empty.
 						{% if settings.blast_limit > 0 %}One address or email can have {{ settings.blast_limit }} BlastP jobs queued or running at a time.{% endif %}</p>
 				</div>
@@ -87,6 +87,20 @@
 						bare residues; separate sequences with a FASTA header or an empty line. The hits and their E-values are in
 						<code>blast/hits.tsv</code> of the archive.{% else %}Not available on this server yet.{% endif %}</div>
 				</div>
+				{% if capabilities.has("blast") %}
+				<div class="col-md-7">
+					<label for="blast_database" class="form-label">BlastP database</label>
+					<select class="form-select{% if submission.errors.blast_database %} is-invalid{% endif %}" id="blast_database" name="blast_database">
+						{% for database in databases %}<option value="{{ database.key }}" {% if submission.blast_database == database.key %}selected{% endif %}>{{ database.label }}</option>
+						{% endfor %}
+					</select>
+					<div class="invalid-feedback">{{ submission.errors.blast_database }}</div>
+				</div>
+				<div class="col-md-5">
+					<div class="form-text mt-md-4 pt-md-2">{% if databases | length > 1 %}The first is the smaller one and is searched faster: RefSeq Select keeps the proteins of
+						reference and representative genomes. The whole of RefSeq has more strains of each species.{% else %}The database this server keeps.{% endif %}</div>
+				</div>
+				{% endif %}
 				<div class="col-md-12">
 					<h5>Neighbourhood and clustering</h5>
 				</div>
