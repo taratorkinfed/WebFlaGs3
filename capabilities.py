@@ -15,11 +15,13 @@ FEATURES = {
 	"sismis": ("sismis",),
 	"blast": ("core", "blastdb"),
 	"synteny": ("core",),
+	"blast_task": ("core", "blastdb"),
 }
 SINCE = {
 	"clusters_legend": (3, 6, 0),
 	"blast": (3, 7, 0),
 	"synteny": (3, 8, 0),
+	"blast_task": (3, 13, 0),
 }
 BLAST_DATABASE = "blastdb"
 DATABASE_FILES = (".pal", ".pin")

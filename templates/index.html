@@ -100,6 +100,20 @@
 					<div class="form-text mt-md-4 pt-md-2">{% if databases | length > 1 %}The first is the smaller one and is searched faster: RefSeq Select keeps the proteins of
 						reference and representative genomes. The whole of RefSeq has more strains of each species.{% else %}The database this server keeps.{% endif %}</div>
 				</div>
+				{% if capabilities.has("blast_task") %}
+				<div class="col-md-7">
+					<label for="blast_task" class="form-label">BlastP task</label>
+					<select class="form-select{% if submission.errors.blast_task %} is-invalid{% endif %}" id="blast_task" name="blast_task">
+						<option value="blastp" {% if submission.blast_task == "blastp" %}selected{% endif %}>blastp (standard)</option>
+						<option value="blastp-fast" {% if submission.blast_task == "blastp-fast" %}selected{% endif %}>blastp-fast (quicker, may miss distant homologues)</option>
+					</select>
+					<div class="invalid-feedback">{{ submission.errors.blast_task }}</div>
+				</div>
+				<div class="col-md-5">
+					<div class="form-text mt-md-4 pt-md-2">blastp-fast starts alignments from longer exact matches. Close homologues are found
+						either way; the results of the two can differ for remote ones.</div>
+				</div>
+				{% endif %}
 				{% endif %}
 				<div class="col-md-12">
 					<h5>Neighbourhood and clustering</h5>

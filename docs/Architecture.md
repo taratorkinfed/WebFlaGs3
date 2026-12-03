@@ -132,7 +132,7 @@ fast RefSeq search without a login would otherwise attract exactly that:
   `blast/hits.tsv` (accession, E-value, bit score, description of the hits
   that became queries) — no alignments, no other output format, and no
   option on the form that reaches `blastp` beyond a choice between the
-  server's own databases: the E-value is the server's;
+  server's own databases and between two tasks: the E-value is the server's;
 - the number of BlastP jobs one address or one email may have in the queue
   at a time (Limits below).
 
@@ -161,6 +161,16 @@ the validator see only those. A server with one database shows a select
 with one entry. The submission stores the key, never a path; a stored
 submission without a key (a job from before the choice existed) gets the
 first database.
+
+The BlastP task is the user's choice too, `blastp` or `blastp-fast`
+(`blast_task`, `BLAST_TASKS`), from FlaGs3 3.13.0 on, whose `-bt` it
+becomes. `blastp` is the default and passes no `-bt`, so the command of an
+ordinary job is the same for every FlaGs3 since 3.7.0; on an older FlaGs3
+the select is not drawn (feature `blast_task`) and a posted `blastp-fast`
+falls back to `blastp`. The default is the standard task because the
+choice of sensitivity is the user's, and because FlaGs3 caches a search
+under its task: the searches that many users repeat are then one cache
+entry, not two.
 
 `blast_exclude` (2759, eukaryotes) is the reason for the FlaGs3 3.7.0
 requirement: both databases are NCBI's, with eukaryotes in them, and the

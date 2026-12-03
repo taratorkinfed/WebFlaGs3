@@ -14,7 +14,7 @@ from examples import EXAMPLES, INTRO
 from jobs import JobDir, run_job
 from limits import BlastLimit
 from mailer import Mailer
-from submission import SCANNERS, Submission, Validator
+from submission import BLAST_TASKS, SCANNERS, Submission, Validator
 
 settings = Settings.load()
 app = flask.Flask(__name__)
@@ -65,7 +65,7 @@ class JobStatus:
 
 
 def _page(template: str, **context):
-	return flask.render_template(template, settings=settings, capabilities=capabilities, databases=databases, scanners=SCANNERS,
+	return flask.render_template(template, settings=settings, capabilities=capabilities, databases=databases, blast_tasks=BLAST_TASKS, scanners=SCANNERS,
 		mail_enabled=mail_enabled, examples=EXAMPLES, examples_intro=INTRO, **context)
 
 

@@ -58,6 +58,7 @@ def main() -> int:
 	parser.add_argument("-bd")
 	parser.add_argument("-bh", type=int)
 	parser.add_argument("-bx")
+	parser.add_argument("-bt")
 	args = parser.parse_args()
 	out = Path(args.o)
 	lines = [l for l in Path(args.i[0]).read_text().splitlines() if l.strip()]

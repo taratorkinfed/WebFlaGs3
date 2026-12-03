@@ -19,6 +19,8 @@ METHODS = (JACKHMMER, MMSEQS)
 SCAN_RANGE = (5000, 200000)
 BLAST_MARK = "BLAST"
 MIN_BLAST_HITS = 2
+BLASTP = "blastp"
+BLAST_TASKS = (BLASTP, "blastp-fast")
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class Submission:
 	lines: list[str] = field(default_factory=list)
 	blast: list[str] = field(default_factory=list)
 	blast_database: str = ""
+	blast_task: str = BLASTP
 	gene: int = 4
 	method: str = JACKHMMER
 	iterations: int = 3
@@ -108,6 +111,11 @@ class Validator:
 			s.blast_database = form.get("blast_database", "") or "".join(self.databases[:1])
 			if self.databases and s.blast_database not in self.databases:
 				s.errors["blast_database"] = "Unknown database."
+			s.blast_task = form.get("blast_task", BLASTP)
+			if s.blast_task not in BLAST_TASKS:
+				s.errors["blast_task"] = "Unknown BlastP task."
+			elif not self.capabilities.has("blast_task"):
+				s.blast_task = BLASTP
 		s.raw = upload_text if upload_text.strip() else form.get("accessions", "")
 		s.lines, line_error = self._lines(s.raw, optional=bool(s.blast) and "blast" not in s.errors)
 		if line_error:
@@ -229,6 +237,8 @@ class Command:
 			argv += ["-bm", "local", "-bd", self._database_path(), "-bh", str(max(MIN_BLAST_HITS, s.blast_total_hits // len(sub.blast)))]
 			if s.blast_exclude:
 				argv += ["-bx", s.blast_exclude]
+			if sub.blast_task != BLASTP:
+				argv += ["-bt", sub.blast_task]
 		if sub.clusters_legend:
 			argv.append("-pcl")
 		if sub.pdf:
