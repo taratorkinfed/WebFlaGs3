@@ -159,7 +159,7 @@ genomes.
 
 ## Limits
 
-A BlastP job is refused when its submitter already has `blast_limit` (3)
+A BlastP job is refused when its submitter already has `blast_limit` (10)
 BlastP jobs queued or running, counted separately for the client address
 and for the email address, so three from one address and any email, or
 three for one email from any address, close the door. Jobs without BlastP
@@ -360,3 +360,8 @@ process, subtracts the waiting FlaGs3 records in each stage's `status.tsv`
 `JobDir.waited`) and kills the process when the rest exceeds the limit. RQ's
 own `job_timeout` is that limit plus a day (`hard_timeout`), a backstop for
 a job that waits or hangs without end.
+
+The BlastP limit per address and per email is 10 by default (it was 3):
+with a cache, a faster default database and slots, a submitter's searches no
+longer hold up others the way they did, and a class behind one university
+address submits together. `blast_limit=0` still switches it off.

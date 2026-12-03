@@ -63,6 +63,7 @@ def workspace(tmp_path_factory):
 		"queue=flags3_test",
 		"results_ttl_hours=1",
 		"cpu_per_job=2",
+		"blast_limit=3",
 		"max_lines=5",
 		"blast_db=" + str(base / "blastdb" / "refseq_protein"),
 		"site_url=https://flags.example.org/",

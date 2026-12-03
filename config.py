@@ -24,7 +24,7 @@ DEFAULTS = {
 	"blast_exclude": "2759",
 	"blast_total_hits": "50",
 	"blast_max_queries": "5",
-	"blast_limit": "3",
+	"blast_limit": "10",
 	"lab_url": "https://server.atkinson-lab.com",
 	"site_name": "FlaGs3",
 	"site_url": "https://flags.atkinson-lab.com",
