@@ -164,13 +164,39 @@ first database.
 
 The BlastP task is the user's choice too, `blastp` or `blastp-fast`
 (`blast_task`, `BLAST_TASKS`), from FlaGs3 3.13.0 on, whose `-bt` it
-becomes. `blastp` is the default and passes no `-bt`, so the command of an
-ordinary job is the same for every FlaGs3 since 3.7.0; on an older FlaGs3
-the select is not drawn (feature `blast_task`) and a posted `blastp-fast`
-falls back to `blastp`. The default is the standard task because the
-choice of sensitivity is the user's, and because FlaGs3 caches a search
-under its task: the searches that many users repeat are then one cache
-entry, not two.
+becomes. `blastp-fast` is listed first and is what an untouched form
+submits (`Validator.default_task`, `Validator.blank` for the empty form);
+`blastp` passes no `-bt`. On an older FlaGs3 the select is not drawn
+(feature `blast_task`), the default is `blastp`, and a posted
+`blastp-fast` falls back to it. A stored submission without a task (a job
+from before the choice existed) is a `blastp` job.
+
+The default follows a measurement on the lab server on 4 December 2026:
+twenty RefSeq proteins of 200 to 500 residues, 6 threads, 50 hits each,
+eukaryotes excluded, one `blastp` process per line.
+
+| database | proteins in the pass | blastp | blastp-fast |
+|---|---|---|---|
+| RefSeq Select (25.6 Gaa) | 1 | 1:16 | 0:21 |
+| | 5 | 3:44 | 0:26 |
+| | 20 | 14:42 | 1:00 |
+| whole RefSeq (170 Gaa) | 1 | 7:24 | 3:17 |
+| | 5 | — | 4:03 |
+| | 20 | — | 6:57 |
+
+A `blastp` pass of several proteins over the whole database was not timed.
+
+On RefSeq Select both tasks returned the same fifty subjects for every one
+of the twenty proteins, and on the whole database for the one protein
+compared. All twenty filled their fifty hits, so the test
+says nothing about proteins with few or distant homologues; `blastp` stays
+on the form for those. RefSeq Select is searched from memory and the time
+is CPU. The whole database is read from disk, which takes about three
+minutes whatever the task: `blastp-fast` waits for the disk there (237%
+CPU with 6 threads), `blastp` for the processor (491%), and a further
+protein in a `blastp-fast` pass adds about 11 s. FlaGs3 caches a
+search under its task, so searches that many users repeat are one cache
+entry as long as they leave the default.
 
 `blast_exclude` (2759, eukaryotes) is the reason for the FlaGs3 3.7.0
 requirement: both databases are NCBI's, with eukaryotes in them, and the

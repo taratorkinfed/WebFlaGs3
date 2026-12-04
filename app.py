@@ -96,7 +96,7 @@ def _demo() -> str:
 @app.route("/", methods=["GET", "POST"])
 def index():
 	if flask.request.method != "POST":
-		submission = Submission()
+		submission = validator.blank()
 		if flask.request.args.get("demo"):
 			submission.lines = [line for line in _demo().splitlines() if line.strip()]
 		return _page("index.html", submission=submission)

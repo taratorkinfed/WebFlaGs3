@@ -104,14 +104,14 @@
 				<div class="col-md-7">
 					<label for="blast_task" class="form-label">BlastP task</label>
 					<select class="form-select{% if submission.errors.blast_task %} is-invalid{% endif %}" id="blast_task" name="blast_task">
-						<option value="blastp" {% if submission.blast_task == "blastp" %}selected{% endif %}>blastp (standard)</option>
-						<option value="blastp-fast" {% if submission.blast_task == "blastp-fast" %}selected{% endif %}>blastp-fast (quicker, may miss distant homologues)</option>
+						<option value="blastp-fast" {% if submission.blast_task == "blastp-fast" %}selected{% endif %}>blastp-fast (several times quicker)</option>
+						<option value="blastp" {% if submission.blast_task == "blastp" %}selected{% endif %}>blastp (standard, for distant homologues)</option>
 					</select>
 					<div class="invalid-feedback">{{ submission.errors.blast_task }}</div>
 				</div>
 				<div class="col-md-5">
-					<div class="form-text mt-md-4 pt-md-2">blastp-fast starts alignments from longer exact matches. Close homologues are found
-						either way; the results of the two can differ for remote ones.</div>
+					<div class="form-text mt-md-4 pt-md-2">blastp-fast starts alignments from longer exact matches. In our tests it returned the same
+						best hits as blastp; the two can differ when a protein has only distant homologues.</div>
 				</div>
 				{% endif %}
 				{% endif %}

@@ -20,7 +20,8 @@ SCAN_RANGE = (5000, 200000)
 BLAST_MARK = "BLAST"
 MIN_BLAST_HITS = 2
 BLASTP = "blastp"
-BLAST_TASKS = (BLASTP, "blastp-fast")
+BLASTP_FAST = "blastp-fast"
+BLAST_TASKS = (BLASTP_FAST, BLASTP)
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,13 @@ class Validator:
 		self.max_blast = max_blast
 		self.databases = tuple(databases)
 
+	@property
+	def default_task(self) -> str:
+		return BLASTP_FAST if self.capabilities.has("blast_task") else BLASTP
+
+	def blank(self) -> Submission:
+		return Submission(blast_task=self.default_task)
+
 	def parse(self, form, upload_text: str = "") -> Submission:
 		s = Submission()
 		if self.capabilities.has("blast"):
@@ -111,7 +119,7 @@ class Validator:
 			s.blast_database = form.get("blast_database", "") or "".join(self.databases[:1])
 			if self.databases and s.blast_database not in self.databases:
 				s.errors["blast_database"] = "Unknown database."
-			s.blast_task = form.get("blast_task", BLASTP)
+			s.blast_task = form.get("blast_task", self.default_task)
 			if s.blast_task not in BLAST_TASKS:
 				s.errors["blast_task"] = "Unknown BlastP task."
 			elif not self.capabilities.has("blast_task"):

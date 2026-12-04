@@ -200,11 +200,15 @@ def test_blast_task_from_flags3_3_13(tmp_path):
 	old = Capabilities({"core", "blastdb"}, (3, 12, 0))
 	assert new.has("blast_task") and not old.has("blast_task") and not Capabilities({"core"}, (3, 13, 0)).has("blast_task")
 	start = {**FORM, "blast": "WP_005328829.1"}
-	plain = Validator(200, new, 5).parse(start)
+	plain = Validator(200, new, 5).parse({**start, "blast_task": "blastp"})
 	assert plain.blast_task == "blastp" and "-bt" not in Command(settings, plain, "a", "b").argv()
-	fast = Validator(200, new, 5).parse({**start, "blast_task": "blastp-fast"})
-	argv = Command(settings, fast, "a", "b").argv()
-	assert fast.accepted and argv[argv.index("-bt") + 1] == "blastp-fast"
+	for posted in ({}, {"blast_task": "blastp-fast"}):
+		fast = Validator(200, new, 5).parse({**start, **posted})
+		argv = Command(settings, fast, "a", "b").argv()
+		assert fast.accepted and fast.blast_task == "blastp-fast" and argv[argv.index("-bt") + 1] == "blastp-fast"
+	assert Validator(200, new, 5).blank().blast_task == "blastp-fast" and Validator(200, old, 5).blank().blast_task == "blastp"
+	untouched = Validator(200, old, 5).parse(start)
+	assert untouched.blast_task == "blastp" and "-bt" not in Command(settings, untouched, "a", "b").argv()
 	back = Validator(200, old, 5).parse({**start, "blast_task": "blastp-fast"})
 	assert back.accepted and back.blast_task == "blastp" and "-bt" not in Command(settings, back, "a", "b").argv()
 	assert "blast_task" in Validator(200, new, 5).parse({**start, "blast_task": "tblastn"}).errors
@@ -219,12 +223,19 @@ def test_task_select_is_drawn_only_when_flags3_has_it(client, flask_app, monkeyp
 	monkeypatch.setattr(web, "capabilities", ALL)
 	monkeypatch.setattr(web, "validator", Validator(200, ALL, 5, ["select", "full"]))
 	page = client.get("/").data.decode()
-	assert 'name="blast_task"' in page and 'value="blastp" selected' in page and "blastp-fast (quicker" in page
+	assert 'name="blast_task"' in page and 'value="blastp-fast" selected' in page and 'value="blastp" selected' not in page
+	assert page.index('value="blastp-fast"') < page.index('value="blastp"')
+	default = client.post("/", data={**FORM, "blast": "WP_005328829.1", "email": "default@example.org"}, environ_overrides={"REMOTE_ADDR": "10.9.1.2"})
+	_work(flask_app)
+	assert "-bt blastp-fast" in client.get("/status/" + default.headers["Location"].rsplit("/", 1)[1]).get_json()["log"]
+	standard = client.post("/", data={**FORM, "blast": "WP_005328829.1", "blast_task": "blastp", "email": "std@example.org"}, environ_overrides={"REMOTE_ADDR": "10.9.1.3"})
+	_work(flask_app)
+	assert "-bt" not in client.get("/status/" + standard.headers["Location"].rsplit("/", 1)[1]).get_json()["log"]
 	sent = client.post("/", data={**FORM, "blast": "WP_005328829.1", "blast_task": "blastp-fast", "email": "task@example.org"},
 		environ_overrides={"REMOTE_ADDR": "10.9.1.1"})
 	assert sent.status_code == 302
 	_work(flask_app)
 	log = client.get("/status/" + sent.headers["Location"].rsplit("/", 1)[1]).get_json()["log"]
 	assert "-bx 2759 -bt blastp-fast" in log
-	kept = client.post("/", data={**FORM, "blast": "MDQ1", "blast_task": "blastp-fast"})
-	assert kept.status_code == 400 and 'value="blastp-fast" selected' in kept.data.decode()
+	kept = client.post("/", data={**FORM, "blast": "MDQ1", "blast_task": "blastp"})
+	assert kept.status_code == 400 and 'value="blastp" selected' in kept.data.decode()
