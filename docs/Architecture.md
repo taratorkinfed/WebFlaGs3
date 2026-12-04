@@ -386,10 +386,29 @@ introduction was removed in favour of this one.
 Until FlaGs3 3.12.0 the queue was what kept jobs from fighting over the
 server: two workers, four cores each, and every further job waited as
 "queued" even if all it needed was a download. FlaGs3 now does this itself,
-per stage (`FLAGS3_SLOTS`, see its Architecture notes): one heavy slot with 6
-cores for BlastP and the scanners, two light slots with one core each, three
-network slots, and remote predictions outside all of them. The web app only
-has to switch it on and get out of the way.
+per stage (`FLAGS3_SLOTS`, see its Architecture notes), and the web app only
+has to switch it on and get out of the way. The numbers are FlaGs3's
+defaults since 3.15.0 and need no file on the server: one heavy slot of 4
+cores for BlastP on the whole of RefSeq and for geNomad, two moderate slots
+of 4 cores for BlastP on RefSeq Select and the other scanners, two light
+slots of 4 cores, three network slots, and remote predictions outside all
+of them. A `slots.tsv` in `slots_dir` overrides them.
+
+The first day of this on the lab server (FlaGs3 3.13.0: one heavy slot for
+all of the above, no order among the waiting) showed what the split is for.
+Two users searched the whole of RefSeq with the standard task, one protein
+each, for 13 and 25 minutes (450 and 1,041 residues; 1.4 to 1.7 s a residue
+against 1.1 on an idle server), and the defence stage of a demo job, a
+minute of work, waited 45 minutes behind them, overtaken four times by
+stages that had come later. Since 3.14.0 the waiting are served in the
+order they came; since 3.15.0 the long searches have a lane of their own,
+so they delay only each other and geNomad; and since 3.16.0 the
+`blastp-fast` searches waiting for a slot are answered by one pass of the
+first to get it, which is what makes a class submitting together a matter
+of a minute or two (`>> blast: answered by another run after … s` in the
+log of the others). The standard task on the whole database stays on offer
+and stays slow: that is the user's choice, and it costs only those who
+make the same one.
 
 - `Command.environment` sets `FLAGS3_SLOTS` to `slots_dir`, by default
   `<flags3_home>/slots`; `slots_dir=off` leaves it unset, and a job then
@@ -400,11 +419,15 @@ has to switch it on and get out of the way.
   on jobs in flight, most of which are waiting for a slot or for the network
   at any moment. Twelve are enabled on the lab server; "queued" is seen only
   beyond that.
-- All worker units are in `flags3.slice`, which has `CPUQuota=800%`. The
-  kernel then holds the jobs to 8 of the server's 16 cores whatever the slot
-  arithmetic or a tool that ignores its thread count does. A quota on the
-  unit template would give every worker its own 8 cores; the slice is what
-  makes it one budget.
+- All worker units are in `flags3.slice`, which has `CPUQuota=1200%`. The
+  kernel then holds the jobs to 12 of the server's 16 cores whatever the
+  slot arithmetic or a tool that ignores its thread count does. The slots
+  add up to 20 cores when every one is busy, so at such a moment all stages
+  run slower in proportion; that is the price of giving a lone job four
+  cores for its clustering instead of one (101 s against 26 s for the same
+  50-query job). A quota on the unit template would give every worker its
+  own 12 cores; the slice is what makes it one budget. It was 8 cores, half
+  the server, for the first two days.
 
 `job_timeout` now means run time. A job that waits an hour for the heavy
 slot has not run for an hour, so `RunClock`, a thread beside the FlaGs3

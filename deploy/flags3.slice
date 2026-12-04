@@ -1,5 +1,5 @@
 [Unit]
-Description=FlaGs3 jobs: all workers together may use 8 cores
+Description=FlaGs3 jobs: all workers together may use 12 cores
 
 [Slice]
-CPUQuota=800%
+CPUQuota=1200%
